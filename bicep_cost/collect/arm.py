@@ -243,7 +243,7 @@ class ArmClient:
                 prev = out.get(key, (0.0, ""))[0]
                 out[key] = (prev + float(row[i_cost]), str(row[i_cur]))
             next_link = props.get("nextLink")
-            url = next_link if isinstance(next_link, str) and next_link else None
+            url = encode_next_link(next_link) if isinstance(next_link, str) and next_link else None
         return out
 
 

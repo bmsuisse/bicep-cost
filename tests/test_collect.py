@@ -1,6 +1,6 @@
 import json
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -438,3 +438,18 @@ def test_encoded_next_link_is_accepted_by_urllib() -> None:
         thread.join()
         server.server_close()
     assert paths == ["/next?$skiptoken=H4sI%20a%2Bb"]
+
+
+def test_costs_by_resource_encodes_spaces_in_next_link(az: FakeAzure) -> None:
+    cols = [{"name": n} for n in ("Cost", "ResourceId", "Currency")]
+    link = "https://management.azure.com/q?api-version=1&$skiptoken=a b%2Bc"
+    pages: Iterator[dict[str, object]] = iter(
+        [
+            {"properties": {"columns": cols, "rows": [[1.0, "/X", "CHF"]], "nextLink": link}},
+            {"properties": {"columns": cols, "rows": [[2.0, "/x", "CHF"]]}},
+        ]
+    )
+    az.on("management.azure.com", lambda url, body: next(pages))
+
+    assert arm(az).costs_by_resource("sub") == {"/x": (3.0, "CHF")}
+    assert az.calls[1] == "POST https://management.azure.com/q?api-version=1&$skiptoken=a%20b%2Bc"
