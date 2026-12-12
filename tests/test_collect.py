@@ -8,7 +8,7 @@ import pytest
 
 from bicep_cost import cli
 from bicep_cost.collect import collectors
-from bicep_cost.collect.arm import ArmClient, AzureError, parse_series
+from bicep_cost.collect.arm import ArmClient, AzureError, encode_next_link, parse_series
 from bicep_cost.collect.collectors import Finding, classify_operation, collect_all
 from bicep_cost.collect.toml_out import render_usage_toml
 from bicep_cost.engine import Resource
@@ -396,3 +396,45 @@ def test_collect_requires_resource_group(project: tuple[Path, FakeAzure]) -> Non
     path, _ = project
     with pytest.raises(SystemExit):
         cli.main(["collect", str(path / "main.json")])
+
+
+@pytest.mark.parametrize(
+    ("link", "expected"),
+    [
+        ("https://x/p?$skiptoken=a b", "https://x/p?$skiptoken=a%20b"),
+        ("https://x/p?$skiptoken=a\tb\nc", "https://x/p?$skiptoken=a%09b%0Ac"),
+        ("https://x/p?$filter=a eq %27b%27&$top=5+1", "https://x/p?$filter=a%20eq%20%27b%27&$top=5+1"),
+        ("https://x/p?t=H4sI%2Bq%3D%3D&u=café", "https://x/p?t=H4sI%2Bq%3D%3D&u=caf%C3%A9"),
+        ("https://x/p?api-version=2025-01-01&$skiptoken=abc", "https://x/p?api-version=2025-01-01&$skiptoken=abc"),
+    ],
+)
+def test_encode_next_link(link: str, expected: str) -> None:
+    assert encode_next_link(link) == expected
+
+
+def test_encoded_next_link_is_accepted_by_urllib() -> None:
+    import http.server
+    import threading
+    import urllib.request
+
+    paths: list[str] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            paths.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        link = f"http://127.0.0.1:{server.server_port}/next?$skiptoken=H4sI a%2Bb"
+        with pytest.raises(Exception, match="control characters"):
+            urllib.request.urlopen(link, timeout=5)
+        urllib.request.urlopen(encode_next_link(link), timeout=5).close()
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+    assert paths == ["/next?$skiptoken=H4sI%20a%2Bb"]

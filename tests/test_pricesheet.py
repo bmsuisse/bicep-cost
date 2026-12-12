@@ -201,3 +201,17 @@ def test_retail_fallback_does_not_fail_strict(
     assert report["total_monthly"] > 0
     assert len(report["warnings"]) == 4
     assert all("using retail price" in warning for warning in report["warnings"])
+
+
+def test_live_download_encodes_spaces_in_next_link() -> None:
+    calls = []
+
+    def transport(method: str, url: str, body: dict[str, object] | None) -> dict[str, object] | None:
+        calls.append(url)
+        if len(calls) == 1:
+            link = "https://management.azure.com/page2?$skiptoken=a b%2Bc"
+            return {"properties": {"pricesheets": [row()], "nextLink": link}}
+        return {"properties": {"pricesheets": [row(meterId="other")]}}
+
+    PriceSheet.download("sub", transport)
+    assert calls[1] == "https://management.azure.com/page2?$skiptoken=a%20b%2Bc"

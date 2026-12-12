@@ -277,3 +277,15 @@ def test_text_output_keeps_full_resource_ids() -> None:
     (found,) = find_spikes(series(rid, 10, 300), START, LAST_DAY, 3, 5.0, 1.5)
     report = spikes.SpikeReport("/s", "EUR", "ActualCost", "ResourceId", START, LAST_DAY, 3, [found], {})
     assert rid in spikes.render_text(report)
+
+
+def test_cost_query_next_link_with_spaces_is_encoded() -> None:
+    day = int(LAST_DAY.strftime("%Y%m%d"))
+    rec = Recorder(
+        page(
+            [[1.0, day, "Storage", "CHF"]], next_link="https://management.azure.com/q?api-version=1&$skiptoken=a b%2Bc"
+        ),
+        page([]),
+    )
+    detect_spikes(rec, scope="/subscriptions/s", today=TODAY, recent=1, days=3, sleep=lambda _: None)
+    assert rec.calls[1][1] == "https://management.azure.com/q?api-version=1&$skiptoken=a%20b%2Bc"

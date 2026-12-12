@@ -11,7 +11,7 @@ from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from bicep_cost.collect.arm import ARM, Transport
+from bicep_cost.collect.arm import ARM, Transport, encode_next_link
 from bicep_cost.prices import MAX_PAGES, Meter, NoPriceFoundError, PriceError, Tier, normalize_currency
 
 
@@ -122,7 +122,7 @@ class PriceSheet:
             next_link = props.get("nextLink")
             if next_link is not None and not isinstance(next_link, str):
                 raise PriceError("invalid price sheet nextLink")
-            url = next_link or ""
+            url = encode_next_link(next_link) if next_link else ""
         return cls.from_rows(rows, f"Azure subscription {subscription_id}")
 
     @classmethod

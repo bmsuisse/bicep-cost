@@ -14,12 +14,23 @@ from typing import Protocol, TypedDict
 
 ARM = "https://management.azure.com"
 METRICS_API = "2023-10-01"
+URL_SAFE = ":/?#[]@!$&'()*+,;=%~-._"
 
 log = logging.getLogger(__name__)
 
 
 class AzureError(Exception):
     pass
+
+
+def encode_next_link(url: str) -> str:
+    """Make a server-supplied paging link safe for `urllib`.
+
+    Azure returns `nextLink` values whose opaque `$skiptoken` can hold raw spaces (and other characters
+    `http.client` refuses with `InvalidURL`). Everything outside the URL's reserved/unreserved set is
+    percent-encoded; existing `%XX` escapes and the link's structure are left untouched.
+    """
+    return urllib.parse.quote(url, safe=URL_SAFE)
 
 
 class Transport(Protocol):

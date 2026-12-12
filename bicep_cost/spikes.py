@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 
-from bicep_cost.collect.arm import ARM, AzureError, Transport, az_current_subscription
+from bicep_cost.collect.arm import ARM, AzureError, Transport, az_current_subscription, encode_next_link
 
 API = "2023-11-01"
 MAX_DAILY_DAYS = 31  # Daily granularity ceiling of the Query API
@@ -110,7 +110,7 @@ def _parse_page(payload: dict[str, object] | None, group_by: str) -> tuple[list[
         if i_cur is not None and row[i_cur]:
             currency = str(row[i_cur])
     next_link = props.get("nextLink")
-    return rows, currency, next_link if isinstance(next_link, str) and next_link else None
+    return rows, currency, encode_next_link(next_link) if isinstance(next_link, str) and next_link else None
 
 
 def fetch_daily_costs(
