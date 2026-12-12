@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -106,3 +107,17 @@ def test_currency_rejects_invalid_codes_and_mismatched_responses() -> None:
         PriceClient(currency="dollars")
     with pytest.raises(PriceError, match="requested CHF"):
         group_meters([item("S", "P", "K", "M", 1)], "CHF", datetime.now(UTC))
+
+
+def test_retail_prices_next_page_link_with_spaces_is_encoded() -> None:
+    urls: list[str] = []
+
+    def fetch(url: str) -> bytes:
+        urls.append(url)
+        if len(urls) == 1:
+            nxt = "https://prices.azure.com/api/retail/prices?$filter=serviceName eq 'X'&$skip=1000"
+            return json.dumps({"Items": [], "NextPageLink": nxt}).encode()
+        return json.dumps({"Items": [], "NextPageLink": None}).encode()
+
+    PriceClient(cache_dir=None, fetcher=fetch)._raw_items("serviceName eq 'X'")
+    assert urls[1] == "https://prices.azure.com/api/retail/prices?$filter=serviceName%20eq%20'X'&$skip=1000"

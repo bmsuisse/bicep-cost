@@ -18,6 +18,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, TypedDict
 
+from bicep_cost.collect.arm import encode_next_link
+
 if TYPE_CHECKING:
     from bicep_cost.pricesheet import PriceSheet
 
@@ -231,7 +233,8 @@ class PriceClient:
             payload = json.loads(self.fetcher(url))
             log.debug("price query page %d took %.1fs: %s", pages, time.monotonic() - started, odata_filter)
             items.extend(payload.get("Items", []))
-            url = payload.get("NextPageLink")
+            next_page = payload.get("NextPageLink")
+            url = encode_next_link(next_page) if next_page else None
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             tmp = path.with_suffix(".tmp")
